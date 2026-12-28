@@ -59,7 +59,7 @@ const A = new Phone(); const B = new Phone(); let a; let b;
 before(async () => {
   pushServer = http.createServer((q, r) => { const c = []; q.on('data', (x) => c.push(x)); q.on('end', () => { try { checkVapid(q.headers.authorization); inbox.push({ to: q.url, ...decrypt(Buffer.concat(c)).notification }); } catch (e) { inbox.push({ error: e }); } r.statusCode = pushStatus; r.end(); }); }).listen(PUSH, '127.0.0.1');
   dir = mkdtempSync(join(tmpdir(), 'litzi-'));
-  dev = spawn('npx', ['wrangler', 'dev', '--test-scheduled', '--port', String(PORT), '--persist-to', dir, '--var', 'ALLOW_LOCAL_PUSH:1', '--var', 'MAX_HOMES:2'], { detached: true, env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' } });
+  dev = spawn('npx', ['wrangler', 'dev', '--test-scheduled', '--port', String(PORT), '--persist-to', dir, '--var', 'ALLOW_LOCAL_PUSH:1', '--var', 'MAX_HOMES:2', '--var', 'SHOP_QUIET:0'], { detached: true, env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' } });
   dev.stdout.on('data', (d) => { logs += d; }); dev.stderr.on('data', (d) => { logs += d; });
   for (let i = 0; i < 100; i++) { try { if ((await fetch(`${BASE}/api/state`)).status === 401) return; } catch { /* עולה */ } await new Promise((r) => setTimeout(r, 300)); }
   throw new Error(`השרת לא עלה\n${logs}`);
@@ -125,10 +125,14 @@ test('התראות: הצפנה, חתימה, משימה שהוקצתה ותזכו
   await until(() => inbox.length);
   assert.equal(inbox[0].to, '/b'); assert.equal(inbox[0].title, 'משימה חדשה מדנה'); assert.equal(inbox[0].body, 'להוציא זבל');
 
+  await cron(); // שולח את מה שנוסף לקניות בבדיקות הקודמות
   inbox.length = 0;
   const time = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).format(Date.now());
   await A.put('task', 't-now', task({ title: 'עכשיו', date: today(), time, remind: 'at' }));
   await A.put('task', 't-later', task({ title: 'מחר', date: addDays(today(), 1), remind: 'at' }));
+  await until(() => inbox.length >= 2);
+  assert.deepEqual(inbox.map((m) => [m.to, m.title, m.body]).sort(), [['/b', 'משימה חדשה מדנה', 'מחר'], ['/b', 'משימה חדשה מדנה', 'עכשיו']]);
+  inbox.length = 0;
   await Promise.all([cron(), cron()]); await cron();
   await until(() => inbox.length >= 2);
   assert.deepEqual(inbox.map((m) => m.title), ['עכשיו', 'עכשיו']);
@@ -164,6 +168,30 @@ test('אפל פיי: אישור, סכום חסר, כפילות, פרטיות ו�
   const old = a.payToken;
   a = { ...a, ...(await A.req('POST', '/api/pay/rotate', {})) };
   assert.equal((await hook({ amount: '5' }, old)).status, 404);
+});
+
+test('התראות לצד השני: קניות בהתראה אחת, בלי כפילויות', async () => {
+  const shop = (name, o) => ({ name, qty: '', aisle: 'dairy', sku: '', done: false, by: a.me, at: 0, ...o });
+  await cron(); inbox.length = 0;
+  await A.ops({ op: 'put', kind: 'shop', id: 'n1', data: shop('חלב') }, { op: 'put', kind: 'shop', id: 'n2', data: shop('ביצים') });
+  await A.put('shop', 'n3', shop('נמחק')); await A.ops({ op: 'del', id: 'n3' });
+  await A.put('shop', 'n1', shop('חלב')); // אותו שינוי נשלח שוב
+  await Promise.all([cron(), cron()]); await cron();
+  await until(() => inbox.length);
+  assert.deepEqual(inbox.map((m) => [m.to, m.title, m.body]), [['/b', 'לרשימת הקניות, מדנה', 'חלב, ביצים']]);
+  assert.match(inbox[0].navigate, /#shop$/);
+
+  inbox.length = 0;
+  await A.ops({ op: 'patch', kind: 'shop', id: 'n1', data: { done: true, at: 5 } });
+  await A.ops({ op: 'patch', kind: 'shop', id: 'n1', data: { done: false, at: 6 } }); // סימון בטעות
+  await A.ops({ op: 'put', kind: 'shop', id: 'n4', data: shop('הוחזר'), quiet: true });
+  await A.put('task', 't-assign', task({ title: 'להוציא זבל', who: b.me }));
+  await cron(); await new Promise((r) => setTimeout(r, 300));
+  assert.equal(inbox.length, 0);
+  await A.ops({ op: 'patch', kind: 'shop', id: 'n1', data: { done: true, at: 7 } });
+  await A.ops({ op: 'patch', kind: 'shop', id: 'n1', data: { done: false, at: 0 } }); // הוספה מחדש מהסל
+  await cron(); await until(() => inbox.length);
+  assert.equal(inbox[0].body, 'חלב');
 });
 
 test('הורדות קבועות נרשמות פעם אחת, ולא אחורה מדי', async () => {

@@ -1,5 +1,5 @@
 import { html, useState } from '../vendor/preact.js';
-import { list, commit, put, patch, del, me, partner, toast, uid, get } from './store.js';
+import { list, commit, put, patch, del, undo, me, partner, toast, uid, get } from './store.js';
 import { open, close, Check, Sheet, Field, Group, Select, Segment, Empty, Icon, Avatar, art } from './ui.js';
 import { AISLES, guessAisle, parseItem, splitItems } from './catalog.js';
 import { parseAmount, today, money } from './shared.js';
@@ -104,7 +104,7 @@ export function ShopSheet({ item }) {
       ${e && html`<ul class="chains">${e.chains.map((c) => html`<li key=${c.name}><span>${c.name}</span><span>${money(c.price)}${e.kg ? ' לק״ג' : ''}</span></li>`)}</ul>`}
       <p class="hint">מחירי מדף מ־${book.date.split('-').reverse().map(Number).join('.')}, בלי מבצעים. המחיר בסניף שלכם יכול להיות אחר.</p>
     </div>`}
-    <div class="actions"><button class="btn turq grow">שמירה</button><button type="button" class="btn plain" onClick=${() => { commit(del(item)); close(); toast(`${item.data.name} נמחק`, { label: 'ביטול', run: () => commit(put('shop', item.id, item.data)) }); }}>מחיקה</button></div>
+    <div class="actions"><button class="btn turq grow">שמירה</button><button type="button" class="btn plain" onClick=${() => { commit(del(item)); close(); toast(`${item.data.name} נמחק`, { label: 'ביטול', run: () => commit(undo(item)) }); }}>מחיקה</button></div>
   </form></${Sheet}>`;
 }
 

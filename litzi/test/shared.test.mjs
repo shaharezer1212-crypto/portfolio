@@ -49,6 +49,22 @@ test('איזון חצי־חצי', () => {
   assert.equal(S.settle([], [m[0]]), null);
 });
 
+test('סינון הוצאות וחלוקה בין שניים', () => {
+  const e = (title, by, cat, amount, merchant = '') => ({ data: { title, by, cat, amount, merchant } });
+  const all = [e('חשמל', 'a', 'bills', 300, 'חברת החשמל'), e('סופר־פארם', 'b', 'health', 100), e("צ'יפס", 'b', 'eat', 50)];
+  const names = (f) => S.filterExp(all, f).map((x) => x.data.title);
+  assert.deepEqual(names({}), ['חשמל', 'סופר־פארם', "צ'יפס"]);
+  assert.deepEqual(names({ by: 'b' }), ['סופר־פארם', "צ'יפס"]);
+  assert.deepEqual(names({ by: 'b', cat: 'eat' }), ["צ'יפס"]);
+  assert.deepEqual(names({ q: ' חברת ' }), ['חשמל']);
+  assert.deepEqual(names({ q: 'סופר פארם' }), ['סופר־פארם']);
+  assert.deepEqual(names({ q: 'צ׳יפס' }), ["צ'יפס"]);
+  assert.deepEqual(names({ q: 'חשמל', by: 'b' }), []);
+  const m = [{ id: 'a' }, { id: 'b' }];
+  assert.deepEqual(S.shares(all.map((x) => x.data), m), { paid: [300, 150], all: 450, pct: [67, 33] });
+  assert.deepEqual(S.shares([], m).pct, [0, 0]);
+});
+
 test('אימות דוחה נתונים שבורים ומנקה שדות זרים', () => {
   const ctx = { members: ['a'] };
   assert.throws(() => S.clean('exp', { title: 'x', amount: -5, date: '2026-01-01', by: 'a' }, ctx));

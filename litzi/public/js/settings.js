@@ -109,9 +109,9 @@ export function PushSheet() {
     setBusy(false);
   };
   return html`<${Sheet} title="התראות">
-    ${state === 'on' && html`<p class="lead">ההתראות פועלות. נשלח אליך תזכורות למשימות, משימה חדשה שקיבלת, ותשלום באפל פיי שמחכה לאישור.</p>
+    ${state === 'on' && html`<p class="lead">ההתראות פועלות. נשלח אליך תזכורות למשימות, משימה חדשה שקיבלת, מה שהתווסף לרשימת הקניות, ותשלום באפל פיי שמחכה לאישור.</p>
       <div class="actions"><button class="btn soft grow" disabled=${busy} onClick=${test}>לשלוח התראת ניסיון</button></div>`}
-    ${state === 'off' && html`<p class="lead">תזכורות למשימות, משימה חדשה שקיבלת, ותשלום באפל פיי שמחכה לאישור. בלי פרסומות ובלי הצפה.</p>
+    ${state === 'off' && html`<p class="lead">תזכורות למשימות, משימה חדשה שקיבלת, מה שהתווסף לרשימת הקניות, ותשלום באפל פיי שמחכה לאישור. בלי פרסומות ובלי הצפה.</p>
       <div class="actions"><button class="btn ink grow" disabled=${busy} onClick=${enable}>${busy ? 'מפעיל…' : 'להפעיל התראות'}</button></div>`}
     ${state === 'denied' && html`<p class="lead">ההתראות נחסמו בטלפון הזה. פותחים את הגדרות הטלפון, אחר כך "התראות", בוחרים את "ליצ׳י" ומאשרים.</p>`}
     ${state === 'install' && html`<p class="lead">באייפון, התראות עובדות רק כשהאפליקציה נמצאת במסך הבית.</p><${InstallSteps} />`}

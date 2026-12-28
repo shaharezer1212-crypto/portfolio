@@ -13,6 +13,7 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS items (home_id TEXT NOT NULL, id TEXT NOT NULL, kind TEXT NOT NULL, data TEXT NOT NULL,
      owner TEXT, month TEXT, due_at INTEGER, created_at INTEGER NOT NULL, PRIMARY KEY (home_id, id)) WITHOUT ROWID`,
   `CREATE INDEX IF NOT EXISTS items_kind ON items (home_id, kind, month)`,
+  `CREATE TABLE IF NOT EXISTS fresh (home_id TEXT NOT NULL, item_id TEXT NOT NULL, member_id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (home_id, item_id)) WITHOUT ROWID`,
   `CREATE INDEX IF NOT EXISTS items_due ON items (due_at) WHERE due_at IS NOT NULL`,
 ];
 

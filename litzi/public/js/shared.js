@@ -197,6 +197,22 @@ export const validId = (id) => typeof id === 'string' && id.length > 0 && id.len
 /* ---------- סיכומים ---------- */
 
 // מי צריך להעביר למי כדי שכל אחד ישלם חצי.
+// סינון הוצאות: לפי מי משלם, קטגוריה, וטקסט חופשי בשם או בבית העסק. גרש וגרשיים לא משנים.
+const plain = (s) => String(s || '').toLowerCase().replace(/['"׳״`]/g, '').replace(/[\s־-]+/g, ' ').trim();
+export function filterExp(items, { by = '', cat = '', q = '' } = {}) {
+  const words = plain(q).split(' ').filter(Boolean);
+  return items.filter(({ data: d }) => (!by || d.by === by) && (!cat || d.cat === cat)
+    && words.every((w) => plain(`${d.title} ${d.merchant || ''}`).includes(w)));
+}
+
+// החלק של כל אחד מהסך, באחוזים שלמים שמסתכמים ל־100.
+export function shares(expenses, members) {
+  const paid = members.map((m) => expenses.filter((e) => e.by === m.id).reduce((s, e) => s + e.amount, 0));
+  const all = paid.reduce((a, b) => a + b, 0);
+  const first = all ? Math.round((paid[0] / all) * 100) : 0;
+  return { paid, all, pct: all ? [first, 100 - first] : [0, 0] };
+}
+
 export function settle(expenses, members) {
   if (members.length !== 2) return null;
   const paid = members.map((m) => expenses.filter((e) => e.by === m.id).reduce((s, e) => s + e.amount, 0));

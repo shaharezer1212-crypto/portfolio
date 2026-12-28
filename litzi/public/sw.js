@@ -1,5 +1,5 @@
 // מעטפת האפליקציה זמינה גם בלי רשת, והתראות Push.
-const CACHE = 'litzi-2';
+const CACHE = 'litzi-3';
 const SHELL = ['./', 'app.css', 'vendor/preact.js', 'manifest.webmanifest', 'icons/icon-192.png', 'data/prices.json', 'art/pair.webp', 'art/whole.webp', 'art/half.webp',
   ...['app', 'store', 'ui', 'home', 'shop', 'money', 'tasks', 'settings', 'welcome', 'push', 'shared', 'catalog', 'prices', 'staples', 'demo'].map((f) => `js/${f}.js`),
   ...['hebrew', 'latin'].flatMap((s) => [400, 500, 600].map((w) => `fonts/plex-${s}-${w}.woff2`))];

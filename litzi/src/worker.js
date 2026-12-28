@@ -276,6 +276,7 @@ async function applyOps(env, ctx, me, ops, url) {
   if (!Array.isArray(ops) || ops.length > MAX_OPS) throw new Fail(400, 'ops');
   const { results } = await env.DB.prepare('SELECT id, name FROM members WHERE home_id = ?').bind(me.home_id).all();
   const members = results.map((m) => m.id);
+  const other = members.find((id) => id !== me.id);
   const rejected = [];
   let fixTouched = false;
 
@@ -295,12 +296,23 @@ async function applyOps(env, ctx, me, ops, url) {
         ({ before, data } = done);
       } else if (op.op === 'put') {
         data = prepare(op.kind, op.data, members);
+        // אותו שינוי יכול להגיע פעמיים אם התשובה אבדה בדרך. מיידעים רק על פריט שבאמת חדש.
+        if (op.kind === 'task' || op.kind === 'shop') {
+          const cur = await env.DB.prepare('SELECT data FROM items WHERE home_id = ? AND id = ?').bind(me.home_id, op.id).first();
+          before = cur && JSON.parse(cur.data);
+        }
         await upsert(env, me.home_id, op.id, op.kind, data, owner).run();
       } else throw new Error('op');
       fixTouched ||= op.kind === 'fix';
-      // משימה שעברה לאחריות הצד השני: מיידעים אותו.
-      if (op.kind === 'task' && !data.done && data.who !== 'both' && data.who !== me.id && before?.who !== data.who) {
-        ctx.waitUntil(notify(env, [data.who], { title: `משימה חדשה מ${me.name}`, body: data.title, path: '/#tasks' }));
+      if (!other || op.quiet) continue;
+      // משימה שעברה לאחריות הצד השני, או לשניכם: מיידעים אותו.
+      const his = (t) => t?.who === 'both' || t?.who === other;
+      if (op.kind === 'task' && !data.done && his(data) && !his(before)) {
+        ctx.waitUntil(notify(env, [other], { title: `משימה חדשה מ${me.name}`, body: data.title, path: '/#tasks' }));
+      }
+      // פריט חדש ברשימה, או פריט מהסל שהוחזר אליה. ההתראה נשלחת ב־runDue, אחת לכל מה שנוסף ברצף.
+      if (op.kind === 'shop' && !data.done && (!before || (before.done && !data.at))) {
+        await env.DB.prepare('INSERT OR REPLACE INTO fresh (home_id, item_id, member_id, at) VALUES (?, ?, ?, ?)').bind(me.home_id, op.id, me.id, Date.now()).run();
       }
     } catch (e) {
       console.log('op rejected', op?.kind, String(e?.message || e));
@@ -421,8 +433,31 @@ async function notify(env, memberIds, { title, body, path }) {
 
 /* ---------- מה שרץ כל דקה ---------- */
 
+// שולחים אחרי דקה שקטה, או אחרי חמש דקות אם ממשיכים להוסיף. מה שנמחק או נקנה בינתיים לא מופיע.
+async function runFresh(env, now) {
+  const quiet = Number(env.SHOP_QUIET ?? 60) * 1000;
+  const { results } = await env.DB.prepare(
+    `SELECT home_id, member_id FROM fresh GROUP BY home_id, member_id HAVING MAX(at) <= ? OR MIN(at) <= ? LIMIT 8`).bind(now - quiet, now - quiet * 5).all();
+  for (const r of results) {
+    const { results: got } = await env.DB.prepare('DELETE FROM fresh WHERE home_id = ? AND member_id = ? RETURNING item_id').bind(r.home_id, r.member_id).all();
+    if (!got.length) continue;
+    const { results: rows } = await env.DB.prepare(
+      `SELECT data FROM items WHERE home_id = ? AND kind = 'shop' AND id IN (SELECT value FROM json_each(?)) ORDER BY created_at`)
+      .bind(r.home_id, JSON.stringify(got.map((g) => g.item_id))).all();
+    const names = rows.map((x) => JSON.parse(x.data)).filter((d) => !d.done).map((d) => d.name);
+    if (!names.length) continue;
+    const { results: people } = await env.DB.prepare('SELECT id, name FROM members WHERE home_id = ?').bind(r.home_id).all();
+    const to = people.filter((m) => m.id !== r.member_id).map((m) => m.id);
+    const from = people.find((m) => m.id === r.member_id)?.name;
+    if (!to.length || !from) continue;
+    const more = names.length - 6;
+    await notify(env, to, { title: `לרשימת הקניות, מ${from}`, body: names.slice(0, 6).join(', ') + (more > 1 ? ` ועוד ${more}` : more === 1 ? ' ועוד אחד' : ''), path: '/#shop' });
+  }
+}
+
 export async function runDue(env, now) {
   await runFixed(env, now);
+  await runFresh(env, now);
   const { results } = await env.DB.prepare(
     `SELECT home_id, id, data, due_at FROM items WHERE due_at <= ? AND kind = 'task' ORDER BY due_at LIMIT 8`).bind(now).all();
   for (const r of results) {

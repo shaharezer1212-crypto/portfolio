@@ -1,5 +1,5 @@
 import { html, useState } from '../vendor/preact.js';
-import { list, commit, put, patch, del, me, partner, toast, uid } from './store.js';
+import { list, commit, put, patch, del, undo, me, partner, toast, uid } from './store.js';
 import { open, close, Sheet, Field, Group, Select, Segment, Chips, Check, Empty, Icon, Who, dayName, art } from './ui.js';
 import { today, addDays, nextDate, weekday, toEpoch, DEFAULT_TIME } from './shared.js';
 import { pushState } from './push.js';
@@ -87,6 +87,6 @@ export function TaskSheet({ item }) {
       ${d.remind !== 'none' && pushState() === 'off' && html`<button type="button" class="link" onClick=${() => open('push')}>ההתראות כבויות בטלפון הזה. להפעיל</button>`}
       <${Field} label="חזרה"><${Select} value=${d.repeat} options=${REPEAT} onChange=${(repeat) => set({ repeat })} /></${Field}>`}
     <div class="actions"><button class="btn amber grow" disabled=${!d.title.trim()}>${item ? 'שמירה' : 'להוסיף'}</button>
-      ${item && html`<button type="button" class="btn plain" onClick=${() => { commit(del(item)); close(); toast('המשימה נמחקה', { label: 'ביטול', run: () => commit(put('task', item.id, item.data)) }); }}>מחיקה</button>`}</div>
+      ${item && html`<button type="button" class="btn plain" onClick=${() => { commit(del(item)); close(); toast('המשימה נמחקה', { label: 'ביטול', run: () => commit(undo(item)) }); }}>מחיקה</button>`}</div>
   </form></${Sheet}>`;
 }

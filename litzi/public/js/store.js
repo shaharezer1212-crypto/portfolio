@@ -122,6 +122,8 @@ export function commit(...ops) {
   sync();
 }
 export const put = (kind, id, data) => ({ op: 'put', kind, id, data });
+// החזרה של משהו שנמחק. בלי התראה לצד השני.
+export const undo = (item) => ({ ...put(item.kind, item.id, item.data), quiet: true });
 export const patch = (kind, id, data) => ({ op: 'patch', kind, id, data });
 export const del = (item) => ({ op: 'del', kind: item.kind, id: item.id });
 
