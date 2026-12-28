@@ -1,0 +1,20 @@
+{
+  "name": "litzi",
+  "private": true,
+  "type": "module",
+  "description": "ליצ׳י: אפליקציה זוגית לניהול הבית",
+  "scripts": {
+    "dev": "wrangler dev --test-scheduled",
+    "deploy": "wrangler deploy",
+    "test": "node --test test/*.test.mjs",
+    "vendor": "esbuild vendor-entry.js --bundle --minify --format=esm --outfile=public/vendor/preact.js",
+    "demo": "node scripts/build-demo.mjs"
+  },
+  "devDependencies": {
+    "@fontsource/ibm-plex-sans-hebrew": "^5.0.0",
+    "esbuild": "^0.25.0",
+    "htm": "^3.1.1",
+    "preact": "^10.27.0",
+    "wrangler": "^4.177.0"
+  }
+}

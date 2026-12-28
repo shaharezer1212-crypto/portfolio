@@ -1,0 +1,21 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "litzi",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/hook/*", "/data/prices.json"]
+  },
+  // בלי database_id בכוונה: Cloudflare יוצר את מסד הנתונים בפריסה הראשונה.
+  "d1_databases": [{ "binding": "DB", "database_name": "litzi" }],
+  // פעם בדקה: תזכורות והורדות קבועות.
+  "triggers": { "crons": ["* * * * *"] },
+  // כמה בתים אפשר לפתוח בהתקנה הזו. מונע מזרים להשתמש בשרת שלכם.
+  // PRICES_URL: מאיפה מגיע המחירון המעודכן. ריק = הקובץ שנפרס עם האפליקציה.
+  "vars": {
+    "MAX_HOMES": "3",
+    "PRICES_URL": "https://raw.githubusercontent.com/shaharezer1212-crypto/portfolio/main/litzi/public/data/prices.json"
+  }
+}
